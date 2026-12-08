@@ -245,8 +245,8 @@ async def main():
             found = {}
             for name in ("_b", "_p", "_d", "_c"):
                 m = re.search(
-                    rf'<meta[^>]+name=["\']{name}["\'][^>]+content=["\']([^"\']*)["\']'
-                    rf'|<meta[^>]+content=["\']([^"\']*)["\'][^>]+name=["\']{name}["\']',
+                    rf'<meta[^>]+name=["\']{name}["\'][^>]*content=["\']([^"\']*)["\']'
+                    rf'|<meta[^>]*content=["\']([^"\']*)["\'][^>]+name=["\']{name}["\']',
                     html)
                 found[name] = (m.group(1) or m.group(2)) if m else ""
             print("direct metas found:", {k: bool(v) for k, v in found.items()})
