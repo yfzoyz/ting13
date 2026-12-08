@@ -5,10 +5,13 @@ cookies, tokens or full audio URLs are printed (public repo, public logs).
 No audio is downloaded.
 """
 import asyncio
+import http.cookiejar
 import json
 import os
+import random
 import re
 import urllib.parse
+import urllib.request
 
 from playwright.async_api import async_playwright
 
@@ -203,6 +206,63 @@ async def main():
                                       f" seg_lens={segs} query={bool(u.query)}")
                             else:
                                 print(f"  {k}: {describe(v) if v else '(empty)'}")
+        # ── v3: export dencode alphabet mapping + verify direct POST ──
+        mapping = await page.evaluate("""() => {
+            if (typeof dencode !== 'function') return null;
+            const chars = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            let out = '';
+            for (const c of chars) out += dencode(c)[1];
+            return out;
+        }""")
+        print(f"dencode mapping for 0-9a-zA-Z: {mapping}")
+        if mapping:
+            shift = {c: mapping[i] for i, c in enumerate(
+                "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")}
+            alphabet = sorted(set(mapping))
+            print(f"alphabet size={len(alphabet)} chars={''.join(alphabet)}")
+            reqs = [c[1] for c in captured if c[0] == "request"
+                    and "/api/mapi/play" in c[1].url]
+            meta_c = next((m["content"] for m in metas if m["name"] == "_c"), "")
+            if reqs and meta_c:
+                captured_sp = (await reqs[0].all_headers()).get("sp", "")
+                core = "".join(shift[c] for c in meta_c)
+                print(f"sp core match captured: {core == captured_sp[1::3]}")
+            # direct (no browser) GET play page -> metas -> POST play
+            jar = http.cookiejar.CookieJar()
+            opener = urllib.request.build_opener(
+                urllib.request.HTTPCookieProcessor(jar))
+            req = urllib.request.Request(PLAY_URL, headers={"User-Agent": UA})
+            html = opener.open(req, timeout=30).read().decode("utf-8", "replace")
+            found = {}
+            for name in ("_b", "_p", "_d", "_c"):
+                m = re.search(
+                    rf'<meta[^>]+name=["\']{name}["\'][^>]+content=["\']([^"\']*)["\']'
+                    rf'|<meta[^>]+content=["\']([^"\']*)["\'][^>]+name=["\']{name}["\']',
+                    html)
+                found[name] = (m.group(1) or m.group(2)) if m else ""
+            print("direct metas found:", {k: bool(v) for k, v in found.items()})
+            if all(found.values()):
+                pad = "".join(alphabet)
+                sp = "".join(random.choice(pad) + shift[c] + random.choice(pad)
+                             for c in found["_c"])
+                data = urllib.parse.urlencode(
+                    {"nid": found["_b"], "cid": found["_p"],
+                     "sort": found["_d"]}).encode()
+                req = urllib.request.Request(
+                    f"{BASE}/api/mapi/play", data=data, method="POST",
+                    headers={"User-Agent": UA, "Referer": PLAY_URL,
+                             "Origin": BASE, "X-Requested-With": "XMLHttpRequest",
+                             "sc": found["_c"], "sp": sp,
+                             "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"})
+                try:
+                    with opener.open(req, timeout=30) as resp:
+                        body = json.loads(resp.read().decode("utf-8", "replace"))
+                        print(f"direct POST http={resp.status} keys={sorted(body)}"
+                              f" status={body.get('status')} msg={body.get('msg')}")
+                        u = urllib.parse.urlparse(str(body.get("url", "")))
+                        print(f"direct url host={u.netloc} query={bool(u.query)}")
+                except Exception as e:
+                    print(f"direct POST error: {type(e).__name__} {e}")
         await browser.close()
     print("probe done")
 
