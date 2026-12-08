@@ -231,8 +231,17 @@ async def main():
             jar = http.cookiejar.CookieJar()
             opener = urllib.request.build_opener(
                 urllib.request.HTTPCookieProcessor(jar))
-            req = urllib.request.Request(PLAY_URL, headers={"User-Agent": UA})
-            html = opener.open(req, timeout=30).read().decode("utf-8", "replace")
+            req = urllib.request.Request(PLAY_URL, headers={
+                "User-Agent": UA,
+                "Accept": "text/html,application/xhtml+xml",
+                "Accept-Language": "zh-CN,zh;q=0.9"})
+            with opener.open(req, timeout=30) as resp:
+                html = resp.read().decode("utf-8", "replace")
+                print(f"direct GET http={resp.status} final_path="
+                      f"{urllib.parse.urlparse(resp.geturl()).path} len={len(html)}"
+                      f" has__b={'_b' in html} has_meta={'<meta' in html}"
+                      f" cf={'cloudflare' in html.lower()}"
+                      f" login={'login' in html.lower()}")
             found = {}
             for name in ("_b", "_p", "_d", "_c"):
                 m = re.search(
