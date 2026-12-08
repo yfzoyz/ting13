@@ -1,5 +1,5 @@
 /**
- * ting13 播放解析 Worker（GD 式：签名只在服务端，前端只调自己的 API）
+ * ting13 播放解析 Worker（签名只在服务端，前端只调自己的 API）
  * GET /?bookId=19353&episode=720   Header: X-Api-Key: <env.API_KEY>
  * → { url } / { error, upstreamStatus }
  * 可选 env：API_KEY（必填）、TING13_COOKIE（VIP 集）
