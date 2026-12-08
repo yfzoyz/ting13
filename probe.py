@@ -250,6 +250,12 @@ async def main():
                     html)
                 found[name] = (m.group(1) or m.group(2)) if m else ""
             print("direct metas found:", {k: bool(v) for k, v in found.items()})
+            if not all(found.values()):
+                for tag in re.findall(r"<meta[^>]*>", html)[:40]:
+                    masked = re.sub(r'content=(["\'])(.*?)\1',
+                                    lambda m: f'content={m.group(1)}<len{len(m.group(2))}>{m.group(1)}',
+                                    tag)
+                    print("meta tag:", masked[:160])
             if all(found.values()):
                 pad = "".join(alphabet)
                 sp = "".join(random.choice(pad) + shift[c] + random.choice(pad)
