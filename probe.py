@@ -113,6 +113,28 @@ async def main():
             }""")
             await asyncio.sleep(6)
 
+        metas = await page.evaluate("""() => Array.from(document.querySelectorAll('meta'))
+            .map(m => ({name: m.getAttribute('name') || m.getAttribute('property') || '',
+                        content: m.getAttribute('content') || ''}))""")
+        print("metas:")
+        for m in metas:
+            if m["name"]:
+                print(f"  meta {m['name']}: {describe(m['content']) if m['content'] else '(empty)'}")
+        # match captured param/header values against meta contents (names only)
+        reqs = [c[1] for c in captured if c[0] == "request"
+                and "/api/mapi/play" in c[1].url]
+        if reqs:
+            req = reqs[0]
+            form = dict(urllib.parse.parse_qsl(req.post_data or ""))
+            headers = await req.all_headers()
+            for label, val in list(form.items()) + \
+                    [(h, headers[h]) for h in ("sc", "sp") if h in headers]:
+                print(f"  {label}: {describe(val)}")
+                for m in metas:
+                    if m["content"] and m["content"] == val:
+                        print(f"    == meta {m['name']} content")
+                    if m["content"] and len(val) == 3 * len(m["content"]):
+                        print(f"    len == 3x meta {m['name']} content len")
         scripts = await page.evaluate(
             "() => Array.from(document.scripts).map(s => s.src || '(inline)')")
         print("scripts:")
